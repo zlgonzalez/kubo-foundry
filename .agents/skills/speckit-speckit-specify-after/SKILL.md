@@ -1,0 +1,1 @@
+../../../.specify/extensions/speckit-specify/.specify-dev/agent-commands/agy/speckit-speckit-specify-after/SKILL.md

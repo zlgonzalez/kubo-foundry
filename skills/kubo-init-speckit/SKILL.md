@@ -1,24 +1,24 @@
 ---
 name: kubo-init-speckit
-description: Initialize GitHub Spec Kit in a repository (if needed), install all Spec Kit extensions from kubo-foundry's speckit/ directory, copy context/AGENTS.md to the repository root, install mcp/ servers as Antigravity workspace plugins, and copy all skills from kubo-foundry's skills/ directory to the repository. Use when setting up Spec Kit, AGENTS.md, and Kubo MCP/Spec Kit tooling in a project.
+description: Initialize GitHub Spec Kit in a repository (if needed), install all Spec Kit extensions from kubo-foundry's speckit/ directory plus the blueprint-index extension (and any standard hooks it provides), copy context/AGENTS.md to the repository root and sync its open-feature spec synchronization rule into .specify/memory/constitution.md, install mcp/ servers as Antigravity workspace plugins, and copy all skills from kubo-foundry's skills/ directory to the repository. Use when setting up Spec Kit, AGENTS.md, constitution rules, and Kubo MCP/Spec Kit tooling in a project.
 ---
 
 # Kubo Init Spec Kit
 
-Initialize Spec Kit in the target repository (if `.specify/` does not already exist), install every Spec Kit extension from `kubo-foundry`'s `speckit/` directory, copy `context/AGENTS.md` to the repository root (`./AGENTS.md`), install every MCP server in `mcp/` as an Antigravity workspace plugin under `.agents/plugins/<server>/`, and copy all skills from `skills/` into both `.agent/skills/` and `.agents/skills/` (creating those directories if they do not exist, plus any other active assistant skills directory).
+Initialize Spec Kit in the target repository (if `.specify/` does not already exist), install every Spec Kit extension from `kubo-foundry`'s `speckit/` directory plus the `blueprint-index` extension (with any standard hooks it provides), copy `context/AGENTS.md` to the repository root (`./AGENTS.md`), enforce the open-feature spec synchronization standing rule in `.specify/memory/constitution.md`, install every MCP server in `mcp/` as an Antigravity workspace plugin under `.agents/plugins/<server>/`, and copy all skills from `skills/` into both `.agent/skills/` and `.agents/skills/` (creating those directories if they do not exist, plus any other active assistant skills directory).
 
 ## Prerequisites
 
-Verify that the `specify` CLI is installed:
+Verify that the `specify` CLI is installed and at least `v0.16.5` (required by the `blueprint-index` extension):
 
 ```bash
-command -v specify
+command -v specify && specify version
 ```
 
-If `specify` is missing, instruct the user to install it:
+If `specify` is missing or older than `0.16.5`, instruct the user to install or upgrade it:
 
 ```bash
-uv tool install specify-cli --from git+https://github.com/github/spec-kit.git
+uv tool install specify-cli --force --from git+https://github.com/github/spec-kit.git
 ```
 
 and stop until it is available.
@@ -31,15 +31,15 @@ Check if `.specify/` exists in the target repository root:
 
 - If `.specify/` already exists, continue to **Step 2**.
 - If `.specify/` does not exist, initialize Spec Kit non-interactively first:
-  1. Determine `--ai` from existing project directories (`.agent` → `agy`, `.claude` → `claude`, `.gemini` → `gemini`, `.codex` → `codex`, `.cursor` → `cursor-agent`, `.github` → `copilot`) or ask the user which assistant to target if unclear.
+  1. Determine the assistant integration from existing project directories (`.agent` / `.agents` → `agy`, `.claude` → `claude`, `.gemini` → `gemini`, `.codex` → `codex`, `.cursor` → `cursor-agent`, `.github` → `copilot`) or ask the user which assistant to target if unclear.
   2. Determine `--script` (`sh` on macOS/Linux, `ps` on Windows).
   3. Run:
      ```bash
-     specify init --here --force --ai <agent> --script sh --ignore-agent-tools
+     specify init --here --force --non-interactive --integration <agent> --script sh --ignore-agent-tools
      ```
-     *(Add `--no-git` only if the user explicitly wants to skip Git setup and the built-in `git` extension.)*
+     *(On `specify-cli` `0.x`, use `--ai <agent>` instead of `--non-interactive --integration <agent>`.)*
 
-### Step 2: Locate `kubo-foundry` Assets and Install Extensions, `AGENTS.md`, MCP Plugins, and Skills
+### Step 2: Locate `kubo-foundry` Assets and Install Extensions, `AGENTS.md`, Constitution Rule, MCP Plugins, and Skills
 
 Run the script below from the target repository root (setting `SKILL_FILE` to this `SKILL.md` path if known). It:
 
@@ -49,8 +49,8 @@ Run the script below from the target repository root (setting `SKILL_FILE` to th
    - `"$KUBO_FOUNDRY_DIR"` (when `KUBO_FOUNDRY_DIR` is set),
    - a temporary shallow sparse clone of `speckit/`, `context/`, `mcp/`, and `skills/` from `zlgonzalez/kubo-foundry`,
    - or common local `kubo-foundry` checkout paths under `$HOME`.
-2. Installs every extension in `speckit/` via `specify extension add --dev` (preserving any `*-config.yml` / `*-config.local.yml` files on reinstall).
-3. Copies `context/AGENTS.md` to `./AGENTS.md` at the target repository root (overwriting `./AGENTS.md` if present).
+2. Installs every extension in `speckit/` via `specify extension add --dev` and installs the `blueprint-index` extension (along with any standard hooks declared in its `extension.yml`) from `https://github.com/ogil109/spec-kit-blueprint/releases/latest/download/blueprint.zip` (preserving any `*-config.yml` / `*-config.local.yml` files on reinstall).
+3. Copies `context/AGENTS.md` to `./AGENTS.md` at the target repository root (overwriting `./AGENTS.md` if present) and idempotently upserts the **Open Feature Spec Synchronization (NON-NEGOTIABLE)** standing rule into `.specify/memory/constitution.md`.
 4. Installs every `mcp/<server>/mcp.json` into `.agents/plugins/<server>/` (`plugin.json` + `mcp_config.json`) so Antigravity App, IDE, and CLI can discover and use each MCP server in the repository.
 5. Creates `.agent/skills/` and `.agents/skills/` (plus any other active assistant skills directory, e.g., `.claude/skills/`) if they do not already exist and copies all skills from `skills/` into `<skills_dir>/<skill>/`, replacing any prior copy cleanly.
 
@@ -243,13 +243,86 @@ print(m.group(1) if m else "")
   fi
 done
 
-# 2. Copy AGENTS.md to target repository root (overwriting any existing AGENTS.md)
+# 1b. Install blueprint-index extension (pinned release with optional SHA-256 verification)
+blueprint_ext_id="blueprint-index"
+blueprint_url="${BLUEPRINT_INDEX_URL:-https://github.com/ogil109/spec-kit-blueprint/releases/download/v0.3.0/blueprint.zip}"
+blueprint_installed_dir=".specify/extensions/$blueprint_ext_id"
+blueprint_cfg_backup=""
+if [ -d "$blueprint_installed_dir" ] || grep -q "\"$blueprint_ext_id\"" .specify/extensions/.registry 2>/dev/null; then
+  blueprint_cfg_backup="$(mktemp -d)"
+  if [ -d "$blueprint_installed_dir" ]; then
+    find "$blueprint_installed_dir" -maxdepth 1 -type f \( -name '*-config.yml' -o -name '*-config.local.yml' \) -exec cp {} "$blueprint_cfg_backup"/ \;
+  fi
+  specify extension remove "$blueprint_ext_id" --force
+fi
+
+# Download and optionally verify SHA-256 before installing (never auto-pipe 'y' to unverified archives)
+blueprint_tmp_zip="$(mktemp)"
+curl -fsSL "$blueprint_url" -o "$blueprint_tmp_zip"
+if [ -n "${BLUEPRINT_INDEX_SHA256:-}" ]; then
+  printf '%s  %s\n' "$BLUEPRINT_INDEX_SHA256" "$blueprint_tmp_zip" | shasum -a 256 -c -
+fi
+specify extension add "$blueprint_ext_id" --from "$blueprint_tmp_zip"
+rm -f "$blueprint_tmp_zip"
+
+if [ -n "$blueprint_cfg_backup" ]; then
+  if [ -n "$(ls -A "$blueprint_cfg_backup")" ]; then
+    cp "$blueprint_cfg_backup"/* "$blueprint_installed_dir"/
+  fi
+  rm -rf "$blueprint_cfg_backup"
+fi
+
+# 2. Copy AGENTS.md to target repository root (preserving any existing Canonical Spec-Code Synchronization section)
+#    and upsert the Open Feature Spec Synchronization standing rule into .specify/memory/constitution.md
 cp -f "$FOUNDRY_DIR/context/AGENTS.md" "./AGENTS.md"
 
-# 3. Install MCP servers from mcp/ as Antigravity workspace plugins
+mkdir -p ".specify/memory"
+python3 -c '
+import pathlib, re, sys
+
+agents_path = pathlib.Path(sys.argv[1])
+const_path = pathlib.Path(sys.argv[2])
+agents_text = agents_path.read_text(encoding="utf-8")
+
+m = re.search(
+    r"(?ms)^# (Open Feature Spec Synchronization[^\n]*\n.*?)(?=^# |\Z)",
+    agents_text,
+)
+if not m:
+    sys.exit("Error: Open Feature Spec Synchronization section not found in AGENTS.md")
+
+rule_body = "## " + m.group(1).strip()
+start_marker = "<!-- KUBO_SPEC_SYNC_RULE_START -->"
+end_marker = "<!-- KUBO_SPEC_SYNC_RULE_END -->"
+block = f"{start_marker}\n{rule_body}\n{end_marker}"
+
+if const_path.exists():
+    const_text = const_path.read_text(encoding="utf-8")
+    pattern = re.compile(re.escape(start_marker) + r".*?" + re.escape(end_marker), re.S)
+    if pattern.search(const_text):
+        updated = pattern.sub(lambda _: block, const_text, count=1)
+    else:
+        updated = const_text.rstrip() + "\n\n" + block + "\n"
+else:
+    updated = "# Project Constitution\n\n" + block + "\n"
+
+const_path.write_text(updated, encoding="utf-8")
+' "$FOUNDRY_DIR/context/AGENTS.md" ".specify/memory/constitution.md"
+
+# 3. Install selected MCP servers from mcp/ as Antigravity workspace plugins
+#    Database/DBA servers (e.g. risingwave) are opt-in via KUBO_MCP_SERVERS (comma-separated, e.g. "codegraph,risingwave")
+#    so static web/frontend repositories are not exposed to unnecessary database credentials or DDL/DML tools.
+selected_mcps="${KUBO_MCP_SERVERS:-codegraph}"
 for mcp_file in "$FOUNDRY_DIR"/mcp/*/mcp.json; do
   [ -f "$mcp_file" ] || continue
   server_name="$(basename "$(dirname "$mcp_file")")"
+  case ",$selected_mcps," in
+    *",$server_name,"*) ;;
+    *)
+      echo "Skipping opt-in MCP server '$server_name' (set KUBO_MCP_SERVERS to include it)"
+      continue
+      ;;
+  esac
   plugin_dir=".agents/plugins/$server_name"
   mkdir -p "$plugin_dir"
 
@@ -329,8 +402,8 @@ EOF
 
 ### Step 3: Verify Installation
 
-1. **Spec Kit extensions:** Run `specify extension list` and confirm all extensions from `speckit/` (including `speckit-specify`, `speckit-plan`, and `speckit-implement`) are **Enabled**, their hooks (`before_specify`, `after_specify`, `before_plan`, `after_plan`, `before_implement`, `after_implement`) appear in `.specify/extensions.yml`, and commands/skills exist in the active agent directory (e.g., `.agent/skills/`, `.claude/skills/`, `.gemini/commands/`).
-2. **`AGENTS.md`:** Confirm `./AGENTS.md` exists at the repository root and matches `context/AGENTS.md`.
+1. **Spec Kit extensions:** Run `specify extension list` and confirm all extensions from `speckit/` (`speckit-specify`, `speckit-plan`, `speckit-implement`) **and** `blueprint-index` are **Enabled**, their hooks (`before_specify`, `after_specify`, `before_plan`, `after_plan`, `before_implement`, `after_implement`, plus any standard hooks declared by `blueprint-index`) appear in `.specify/extensions.yml`, and commands/skills (including `speckit-blueprint-index-*`) exist in the active agent directory (e.g., `.agent/skills/`, `.agents/skills/`, `.claude/skills/`, `.gemini/commands/`).
+2. **`AGENTS.md` and `.specify/memory/constitution.md`:** Confirm `./AGENTS.md` exists at the repository root and matches `context/AGENTS.md`, and confirm `.specify/memory/constitution.md` contains the `Open Feature Spec Synchronization (NON-NEGOTIABLE)` standing rule between `<!-- KUBO_SPEC_SYNC_RULE_START -->` and `<!-- KUBO_SPEC_SYNC_RULE_END -->`.
 3. **Antigravity MCP workspace plugins:** Confirm `.agents/plugins/<server>/plugin.json` and `.agents/plugins/<server>/mcp_config.json` exist for each server in `mcp/` (for example `.agents/plugins/codegraph/` and `.agents/plugins/risingwave/`). If the `agy` CLI is installed, validate each plugin:
    ```bash
    for p in .agents/plugins/*/; do
@@ -338,4 +411,4 @@ EOF
    done
    ```
    *(Note: if a server already exists globally in `~/.gemini/config/mcp_config.json` with the same key, Antigravity may report a name collision or require disabling one copy; also ensure referenced CLI binaries such as `codegraph` and `docker` are on `PATH` for GUI-launched Antigravity sessions, and adjust `RISINGWAVE_CONNECTION_STR` in `.agents/plugins/risingwave/mcp_config.json` if targeting a non-default RisingWave instance.)*
-4. **Skills:** Confirm every skill from `skills/` (such as `agy-parallel-review`, `ai-service-annotator`, `kubo-init-speckit`, `risingwave`, `risingwave-best-practices`, `speckit-converge`, `speckit-epic-scorer`, and `stitch-replicator`) exists in both `.agent/skills/` and `.agents/skills/` (as well as any other active assistant skills directory, such as `.claude/skills/`, if applicable) and matches `skills/<skill>/`.
+4. **Skills:** Confirm every skill from `skills/` (such as `agy-parallel-review`, `ai-service-annotator`, `kubo-init-speckit`, `kubo-quality-gate`, `kubo-ship-it`, `risingwave`, `risingwave-best-practices`, `speckit-converge`, `speckit-epic-scorer`, and `stitch-replicator`) exists in both `.agent/skills/` and `.agents/skills/` (as well as any other active assistant skills directory, such as `.claude/skills/`, if applicable) and matches `skills/<skill>/`.
