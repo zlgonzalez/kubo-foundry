@@ -36,7 +36,7 @@
 
 ### 4. Reusable Agent Skills (`skills`)
 
-- **FR-011 (Repository Bootstrap — `kubo-init-speckit`)**: The bootstrap skill MUST initialize Spec Kit in a target repository (when absent), install all Spec Kit lifecycle extensions and the `blueprint-index` extension, copy canonical agent guidance to the repository root, synchronize the spec synchronization rules into the repository constitution, install all cataloged MCP servers as workspace plugins, and copy all cataloged skills into the repository's agent skill directories.
+- **FR-011 (Repository Bootstrap — `kubo-init-speckit`)**: The bootstrap skill MUST initialize Spec Kit in a target repository (when absent), install all Spec Kit lifecycle extensions, the `blueprint-index` extension, and the official `bug` (Bug Triage Workflow) extension, copy canonical agent guidance to the repository root, synchronize the spec synchronization rules into the repository constitution, install all cataloged MCP servers as workspace plugins, and copy all cataloged skills into the repository's agent skill directories.
 - **FR-012 (Canonical Spec Sync — `speckit-canonical-sync`)**: The canonical sync skill MUST support bootstrapping a living canonical baseline (archiving drifted specs into `specs/_legacy/`, generating the architectural blueprint from code, and authoring `specs/000-product-baseline/spec.md`), enforcing governance rules in `AGENTS.md` and `constitution.md`, and performing pre-merge canonical rollups verified with zero drift.
 - **FR-013 (Post-Implementation Quality Gate — `kubo-quality-gate`)**: The quality gate skill MUST execute three framework-native verification stages: (1) spec-only black-box integration tests derived strictly from the specification, (2) white-box unit tests covering branches, boundaries, and error paths, and (3) adversarial mutation testing with persistent mutant-killing tests.
 - **FR-014 (Parallel Multi-Persona Code Review — `agy-parallel-review`)**: The parallel review skill MUST orchestrate four isolated reviewer personas (spec conformance, CodeGraph blast radius, systems concurrency, and security) followed by a fifth consolidation pass that deduplicates findings and produces actionable remediation guidance, supporting both branch-diff reviews (default) and full-codebase or path-scoped audits (`--full`, `--scope`).
@@ -51,7 +51,7 @@
 ### Scenario 1: Bootstrapping a Target Repository
 - **Given** a target Git repository without Spec Kit or Kubo tooling configured
 - **When** an agent executes `kubo-init-speckit`
-- **Then** Spec Kit, all `speckit/` extensions, `blueprint-index`, root `AGENTS.md`, constitution sync rules, workspace MCP plugins, and all `skills/` are installed in the target repository.
+- **Then** Spec Kit, all `speckit/` extensions, `blueprint-index`, `bug`, root `AGENTS.md`, constitution sync rules, workspace MCP plugins, and all `skills/` are installed in the target repository.
 
 ### Scenario 2: Post-Implementation Quality & Review Gate
 - **Given** a feature branch where `/speckit.implement` has completed
