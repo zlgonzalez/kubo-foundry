@@ -14,7 +14,7 @@
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-12-30T18:09:01.725514+00:00"
+      "installed_at": "2026-12-30T23:19:32.074301+00:00"
     },
     "speckit-plan": {
       "version": "0.1.0",
@@ -29,7 +29,7 @@
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-12-30T18:09:01.906124+00:00"
+      "installed_at": "2026-12-30T23:19:32.441070+00:00"
     },
     "speckit-specify": {
       "version": "0.1.0",
@@ -44,7 +44,7 @@
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-12-30T18:09:02.086917+00:00"
+      "installed_at": "2026-12-30T23:19:32.807734+00:00"
     },
     "blueprint-index": {
       "version": "0.3.0",
@@ -62,7 +62,23 @@
         ]
       },
       "registered_skills": [],
-      "installed_at": "2026-12-30T18:09:31.612044+00:00"
+      "installed_at": "2026-12-30T23:19:33.560257+00:00"
+    },
+    "bug": {
+      "version": "1.0.2",
+      "source": "local",
+      "manifest_hash": "sha256:00ec851a8e57713e9d65401e4c7fa5b4fa4a689decacb0b654ba5411c653b647",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "agy": [
+          "speckit.bug.assess",
+          "speckit.bug.fix",
+          "speckit.bug.test"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-30T23:19:33.917522+00:00"
     }
   }
 }

@@ -1,5 +1,6 @@
 installed:
 - blueprint-index
+- bug
 - speckit-implement
 - speckit-plan
 - speckit-specify

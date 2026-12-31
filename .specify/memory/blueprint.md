@@ -61,7 +61,7 @@ For exact behavior, read the code under `mcp/`. Do not restate it here.
 > **Distilled — owned by code at `skills/`.** (no spec yet) The implementation
 > is the source of truth; this section maps it. To change it, `/speckit.specify`
 > the area as usual and `distill` it when the spec ships.
-<!-- blueprint:code path=skills sha=ddce89fde4682817795931873546e6843095d324 -->
+<!-- blueprint:code path=skills sha=28e72c096d34121137c61f25cfe306915dbd520a -->
 
 Reusable agent skills covering Spec Kit bootstrap and canonical sync, quality gating, parallel multi-persona code review, multi-repo shipping, RisingWave streaming SQL, Stitch UI replication, and microservice annotation. At a glance:
 
